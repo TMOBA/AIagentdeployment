@@ -11,7 +11,7 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-NOTES_DIR = Path(os.getenv("NOTES_DIR", "./notes")).resolve()
+NOTES_DIR = Path(os.getenv("NOTES_DIR", "/tmp/notes")).resolve()
 NOTES_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -63,16 +63,24 @@ SYSTEM_MESSAGE = (
 )
 
 _model = os.getenv("OPENAI_MODEL", "gpt-4")
-if not os.getenv("OPENAI_API_KEY"):
-    raise RuntimeError("OPENAI_API_KEY environment variable is not set")
 
-llm = ChatOpenAI(model=_model, temperature=0)
-agent = create_react_agent(llm, TOOLS, prompt=SYSTEM_MESSAGE)
+_agent = None
+
+
+def _get_agent():
+    global _agent
+    if _agent is None:
+        if not os.getenv("OPENAI_API_KEY"):
+            raise RuntimeError("OPENAI_API_KEY environment variable is not set")
+        llm = ChatOpenAI(model=_model, temperature=0)
+        _agent = create_react_agent(llm, TOOLS, prompt=SYSTEM_MESSAGE)
+    return _agent
 
 
 def run_agent(user_input: str) -> str:
     """Run the agent with a user query and return the response."""
     try:
+        agent = _get_agent()
         result = agent.invoke(
             {"messages": [{"role": "user", "content": user_input}]},
             config={"recursion_limit": 15},
